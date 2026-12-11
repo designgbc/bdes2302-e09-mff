@@ -2,19 +2,43 @@
 
 import { useState } from "react";
 
+type ChatMessage = {
+    label: string;
+    text: string;
+};
+
+type ChatResponse = {
+    steps?: Array<{
+        content?: Array<{
+            text?: string;
+        }>;
+    }>;
+};
+
 export default function Home() {
-    const [messages, setMessages] = useState([]);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState("");
-    const [history, setHistory] = useState("");
     const [status, setStatus] = useState("Loading chat...");
     const [loading, setLoading] = useState(false);
 
-    function addMessage(label, text) {
+    function addMessage(label: string, text: string) {
         setMessages((prev) => [...prev, { label, text }]);
+
+        setTimeout(scroll, 100);
+        function scroll() {
+            document.getElementById("history")?.scrollTo({
+                top: 9999999999
+            });
+        }
+
     }
 
-    function showReply(data) {
-        // Handle API response
+    function showReply(data: ChatResponse) {
+        const message = data.steps?.[1]?.content?.[0]?.text;
+        if (!message) {
+            throw new Error("The chat response did not contain a reply.");
+        }
+        addMessage("Robot 🤖", message);
     }
 
     async function sendMessage() {
@@ -28,35 +52,45 @@ export default function Home() {
         setStatus("Thinking...");
 
         try {
-            // API request goes here
 
-            // Example:
-            // const response = await fetch("/api/ai/request", {
-            //   method: "POST",
-            //   headers: { "Content-Type": "application/json" },
-            //   body: JSON.stringify({ message, history }),
-            // });
-            //
-            // const data = await response.json();
-            // showReply(data);
+            const payload = {
+                "model": "gemini-flash-lite-latest",
+                "input": "Respond to the following chat history ... Keep it conversational, and short --- 2 sentence max " + JSON.stringify(messages) + " My message: " + message
+            };
+
+            const url = 'https://htmlcats.com/api/ai/request';
+            const options = {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(payload)
+            };
+
+            const response = await fetch(url, options);
+            if (!response.ok) {
+                throw new Error(`Chat request failed with status ${response.status}.`);
+            }
+
+            const data: ChatResponse = await response.json();
+            showReply(data);
+            setStatus("Ready");
 
         } catch (error) {
+            console.error(error);
             addMessage("System", "Something went wrong. Please try again.");
             setStatus("Error");
         } finally {
             setLoading(false);
-            setStatus("Ready");
         }
     }
 
     return (
-        <main className="mx-auto w-full lg:w-2xlp-4 font-sans">
+        <main className="mx-auto w-full lg:w-2xl p-4 font-sans">
             <h1 className="mb-4 text-xl font-bold">
                 Gemini Chatbot
             </h1>
 
             {/* Chat messages */}
-            <div className="mb-4 h-64 overflow-y-auto border border-gray-300 p-2">
+            <div className="mb-4 h-64 overflow-y-auto border border-gray-300 p-2" id="history">
                 {messages.map((message, index) => (
                     <div key={index} className="mb-2">
                         <strong>{message.label}:</strong>{" "}
